@@ -19,7 +19,7 @@ services:
       LAB5_TPC_PASSWORD: ${LAB5_TPC_PASSWORD:?Set LAB5_TPC_PASSWORD}
       PLAYER_DB_PASSWORD: ${PLAYER_DB_PASSWORD}
       RESOURCE_DB_PASSWORD: ${RESOURCE_DB_PASSWORD}
-    volumes: ["./two-phase:/two-phase:ro"]
+    volumes: ["./two-phase:/two-phase:ro,z"]
     entrypoint: ["/bin/sh", "/two-phase/install.sh"]
   message-broker:
     environment:

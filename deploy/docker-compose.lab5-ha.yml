@@ -72,7 +72,7 @@
         "/db-ha/start.sh"
       ],
       "volumes": [
-        "./db-ha:/db-ha:ro"
+        "./db-ha:/db-ha:ro,z"
       ]
     },
     "player-db-replica-1": {
@@ -81,7 +81,7 @@
         "/db-ha/start.sh"
       ],
       "volumes": [
-        "./db-ha:/db-ha:ro",
+        "./db-ha:/db-ha:ro,z",
         "player_db_replica_1_data:/var/lib/postgresql/data"
       ],
       "image": "postgres:16-alpine",
@@ -119,7 +119,7 @@
         "/db-ha/start.sh"
       ],
       "volumes": [
-        "./db-ha:/db-ha:ro",
+        "./db-ha:/db-ha:ro,z",
         "player_db_replica_2_data:/var/lib/postgresql/data"
       ],
       "image": "postgres:16-alpine",
@@ -171,7 +171,7 @@
         "/db-ha/start.sh"
       ],
       "volumes": [
-        "./db-ha:/db-ha:ro"
+        "./db-ha:/db-ha:ro,z"
       ]
     },
     "game-db-replica-1": {
@@ -180,7 +180,7 @@
         "/db-ha/start.sh"
       ],
       "volumes": [
-        "./db-ha:/db-ha:ro",
+        "./db-ha:/db-ha:ro,z",
         "game_db_replica_1_data:/var/lib/postgresql/data"
       ],
       "image": "postgres:16-alpine",
@@ -218,7 +218,7 @@
         "/db-ha/start.sh"
       ],
       "volumes": [
-        "./db-ha:/db-ha:ro",
+        "./db-ha:/db-ha:ro,z",
         "game_db_replica_2_data:/var/lib/postgresql/data"
       ],
       "image": "postgres:16-alpine",
@@ -284,7 +284,7 @@
         "/db-ha/start.sh"
       ],
       "volumes": [
-        "./db-ha:/db-ha:ro"
+        "./db-ha:/db-ha:ro,z"
       ]
     },
     "exam-db-replica-1": {
@@ -293,7 +293,7 @@
         "/db-ha/start.sh"
       ],
       "volumes": [
-        "./db-ha:/db-ha:ro",
+        "./db-ha:/db-ha:ro,z",
         "exam_db_replica_1_data:/var/lib/postgresql/data"
       ],
       "image": "postgres:16-alpine",
@@ -331,7 +331,7 @@
         "/db-ha/start.sh"
       ],
       "volumes": [
-        "./db-ha:/db-ha:ro",
+        "./db-ha:/db-ha:ro,z",
         "exam_db_replica_2_data:/var/lib/postgresql/data"
       ],
       "image": "postgres:16-alpine",
@@ -384,7 +384,7 @@
         "/db-ha/start.sh"
       ],
       "volumes": [
-        "./db-ha:/db-ha:ro"
+        "./db-ha:/db-ha:ro,z"
       ]
     },
     "world-db-replica-1": {
@@ -393,7 +393,7 @@
         "/db-ha/start.sh"
       ],
       "volumes": [
-        "./db-ha:/db-ha:ro",
+        "./db-ha:/db-ha:ro,z",
         "world_db_replica_1_data:/var/lib/postgresql/data"
       ],
       "image": "postgres:16-alpine",
@@ -431,7 +431,7 @@
         "/db-ha/start.sh"
       ],
       "volumes": [
-        "./db-ha:/db-ha:ro",
+        "./db-ha:/db-ha:ro,z",
         "world_db_replica_2_data:/var/lib/postgresql/data"
       ],
       "image": "postgres:16-alpine",
@@ -484,7 +484,7 @@
         "/db-ha/start.sh"
       ],
       "volumes": [
-        "./db-ha:/db-ha:ro"
+        "./db-ha:/db-ha:ro,z"
       ]
     },
     "zombie-db-replica-1": {
@@ -493,7 +493,7 @@
         "/db-ha/start.sh"
       ],
       "volumes": [
-        "./db-ha:/db-ha:ro",
+        "./db-ha:/db-ha:ro,z",
         "zombie_db_replica_1_data:/var/lib/postgresql/data"
       ],
       "image": "postgres:16-alpine",
@@ -531,7 +531,7 @@
         "/db-ha/start.sh"
       ],
       "volumes": [
-        "./db-ha:/db-ha:ro",
+        "./db-ha:/db-ha:ro,z",
         "zombie_db_replica_2_data:/var/lib/postgresql/data"
       ],
       "image": "postgres:16-alpine",
@@ -583,7 +583,7 @@
         "/db-ha/start.sh"
       ],
       "volumes": [
-        "./db-ha:/db-ha:ro"
+        "./db-ha:/db-ha:ro,z"
       ]
     },
     "resource-db-replica-1": {
@@ -592,7 +592,7 @@
         "/db-ha/start.sh"
       ],
       "volumes": [
-        "./db-ha:/db-ha:ro",
+        "./db-ha:/db-ha:ro,z",
         "resource_db_replica_1_data:/var/lib/postgresql/data"
       ],
       "image": "postgres:16-alpine",
@@ -630,7 +630,7 @@
         "/db-ha/start.sh"
       ],
       "volumes": [
-        "./db-ha:/db-ha:ro",
+        "./db-ha:/db-ha:ro,z",
         "resource_db_replica_2_data:/var/lib/postgresql/data"
       ],
       "image": "postgres:16-alpine",
@@ -682,7 +682,7 @@
         "/db-ha/start.sh"
       ],
       "volumes": [
-        "./db-ha:/db-ha:ro"
+        "./db-ha:/db-ha:ro,z"
       ]
     },
     "base-db-replica-1": {
@@ -691,7 +691,7 @@
         "/db-ha/start.sh"
       ],
       "volumes": [
-        "./db-ha:/db-ha:ro",
+        "./db-ha:/db-ha:ro,z",
         "base_db_replica_1_data:/var/lib/postgresql/data"
       ],
       "image": "postgres:16-alpine",
@@ -729,7 +729,7 @@
         "/db-ha/start.sh"
       ],
       "volumes": [
-        "./db-ha:/db-ha:ro",
+        "./db-ha:/db-ha:ro,z",
         "base_db_replica_2_data:/var/lib/postgresql/data"
       ],
       "image": "postgres:16-alpine",
@@ -782,7 +782,7 @@
         "/db-ha/start.sh"
       ],
       "volumes": [
-        "./db-ha:/db-ha:ro"
+        "./db-ha:/db-ha:ro,z"
       ]
     },
     "crafting-db-replica-1": {
@@ -791,7 +791,7 @@
         "/db-ha/start.sh"
       ],
       "volumes": [
-        "./db-ha:/db-ha:ro",
+        "./db-ha:/db-ha:ro,z",
         "crafting_db_replica_1_data:/var/lib/postgresql/data"
       ],
       "image": "postgres:16-alpine",
@@ -829,7 +829,7 @@
         "/db-ha/start.sh"
       ],
       "volumes": [
-        "./db-ha:/db-ha:ro",
+        "./db-ha:/db-ha:ro,z",
         "crafting_db_replica_2_data:/var/lib/postgresql/data"
       ],
       "image": "postgres:16-alpine",

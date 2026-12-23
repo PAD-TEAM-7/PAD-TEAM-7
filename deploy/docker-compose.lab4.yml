@@ -58,7 +58,7 @@ services:
   log-volume-init:
     image: alpine:3.22
     command: [sh, -c, "chmod 1777 /logs"]
-    volumes: [system_logs:/logs]
+    volumes: [system_logs:/logs:z]
     restart: "no"
 
   message-broker:
@@ -71,7 +71,7 @@ services:
       BROKER_DATA_KEY: ${BROKER_DATA_KEY:?Set BROKER_DATA_KEY (base64 of 32 random bytes)}
       PLAYER_JWKS_URL: http://player-service:8001/api/v1/auth/jwks
     ports: ["127.0.0.1:${LAB4_BROKER_GRPC_PORT:-28600}:8600", "127.0.0.1:${LAB4_BROKER_HTTP_PORT:-28601}:8601"]
-    volumes: [broker_data:/app/data, system_logs:/logs]
+    volumes: [broker_data:/app/data, system_logs:/logs:z]
     depends_on:
       log-volume-init: {condition: service_completed_successfully}
       service-discovery: {condition: service_started}
@@ -81,7 +81,7 @@ services:
     restart: unless-stopped
     command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.retention.time=7d"]
     ports: ["127.0.0.1:${LAB4_PROMETHEUS_PORT:-29090}:9090"]
-    volumes: ["./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro", prometheus_data:/prometheus]
+    volumes: ["./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro,z", prometheus_data:/prometheus]
 
   grafana:
     image: grafana/grafana:12.0.2
@@ -93,8 +93,8 @@ services:
     ports: ["127.0.0.1:${LAB4_GRAFANA_PORT:-23000}:3000"]
     volumes:
       - grafana_data:/var/lib/grafana
-      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
-      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro,z
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro,z
   service-discovery:
     image: geografix/service-discovery:${LAB4_DISCOVERY_VERSION:-4.0.0}
     restart: unless-stopped
@@ -112,7 +112,7 @@ services:
       SMTP_STARTTLS: ${SMTP_STARTTLS:-true}
       SMTP_FROM: ${SMTP_FROM:-}
       SMTP_TO: ${SMTP_TO:-}
-    volumes: [discovery_data:/app/data, system_logs:/logs]
+    volumes: [discovery_data:/app/data, system_logs:/logs:z]
     depends_on:
       log-volume-init: {condition: service_completed_successfully}
 
@@ -138,7 +138,7 @@ services:
       log-volume-init: {condition: service_completed_successfully}
       service-discovery: {condition: service_started}
       player-service: {condition: service_started}
-    volumes: [system_logs:/logs]
+    volumes: [system_logs:/logs:z]
 
   player-db:
     image: postgres:16-alpine
@@ -181,7 +181,7 @@ services:
       TASK_TIMEOUT_SECONDS: ${PLAYER_TASK_TIMEOUT_SECONDS:-15}
       MAX_CONCURRENT_REQUESTS: ${PLAYER_MAX_CONCURRENT_REQUESTS:-100}
       AUTH_DEV_TOKENS: "false"
-    volumes: [player_signing_key_data:/var/lib/player-service, system_logs:/logs]
+    volumes: [player_signing_key_data:/var/lib/player-service, system_logs:/logs:z]
     depends_on:
       log-volume-init: {condition: service_completed_successfully}
       player-db: {condition: service_healthy}
@@ -234,7 +234,7 @@ services:
       log-volume-init: {condition: service_completed_successfully}
       zombie-db: {condition: service_healthy}
       service-discovery: {condition: service_started}
-    volumes: [system_logs:/logs]
+    volumes: [system_logs:/logs:z]
 
   resource-service:
     image: unstoppabledestroyer/resource-service:${LAB4_RESOURCE_VERSION:-4.0.0}
@@ -253,7 +253,7 @@ services:
       log-volume-init: {condition: service_completed_successfully}
       resource-db: {condition: service_healthy}
       service-discovery: {condition: service_started}
-    volumes: [system_logs:/logs]
+    volumes: [system_logs:/logs:z]
 
   game-service:
     <<: *game
@@ -264,7 +264,7 @@ services:
       INSTANCE_ID: game-1
       INSTANCE_URL: http://game-service:8002
       INSTANCE_WS_URL: ${LAB4_GAME_WS_URL:-ws://localhost:28002}
-    volumes: [system_logs:/logs]
+    volumes: [system_logs:/logs:z]
     depends_on:
       log-volume-init: {condition: service_completed_successfully}
       game-db: {condition: service_healthy}
@@ -279,7 +279,7 @@ services:
       INSTANCE_ID: game-2
       INSTANCE_URL: http://game-service-2:8002
       INSTANCE_WS_URL: ${LAB4_GAME2_WS_URL:-ws://localhost:28012}
-    volumes: [system_logs:/logs]
+    volumes: [system_logs:/logs:z]
     depends_on:
       log-volume-init: {condition: service_completed_successfully}
       game-db: {condition: service_healthy}
@@ -316,7 +316,7 @@ services:
       log-volume-init: {condition: service_completed_successfully}
       exam-db: {condition: service_healthy}
       service-discovery: {condition: service_started}
-    volumes: [system_logs:/logs]
+    volumes: [system_logs:/logs:z]
 
   world-db:
     image: postgres:16-alpine
@@ -333,7 +333,7 @@ services:
       retries: 20
 
   world-service:
-    image: artflow/world-service:${LAB4_WORLD_VERSION:-4.0.0}
+    image: artflow/world-service:${LAB4_WORLD_VERSION:-4.0.1}
     restart: unless-stopped
     deploy: {replicas: 2}
     environment:
@@ -349,7 +349,7 @@ services:
       log-volume-init: {condition: service_completed_successfully}
       world-db: {condition: service_healthy}
       service-discovery: {condition: service_started}
-    volumes: [system_logs:/logs]
+    volumes: [system_logs:/logs:z]
 
   base-db:
     image: postgres:16-alpine
@@ -382,7 +382,7 @@ services:
       log-volume-init: {condition: service_completed_successfully}
       base-db: {condition: service_healthy}
       service-discovery: {condition: service_started}
-    volumes: [system_logs:/logs]
+    volumes: [system_logs:/logs:z]
 
   crafting-db:
     image: postgres:16-alpine
@@ -415,7 +415,7 @@ services:
       log-volume-init: {condition: service_completed_successfully}
       crafting-db: {condition: service_healthy}
       service-discovery: {condition: service_started}
-    volumes: [system_logs:/logs]
+    volumes: [system_logs:/logs:z]
 
 
 volumes:

@@ -8,14 +8,12 @@ that the old Gateway routes are closed.
 
 ## Run in order
 
-From the CPR root, start Docker Desktop and then:
+From the CPR root, start Docker Desktop and then start the complete Lab 5 stack
+(warehouse, replication, cache and Broker settlement included):
 
 ```powershell
-$lab5 = @('-p', 'pad-lab5-demo', '-f', 'deploy/docker-compose.lab4.yml',
-  '-f', 'deploy/docker-compose.lab5-cache.yml', '-f', 'deploy/docker-compose.lab5-sagas.yml',
-  '-f', 'deploy/docker-compose.lab5-release.yml')
-# Set LAB5_CACHE_PASSWORD in deploy/.env before starting.
-docker compose @lab5 up -d --no-build --pull missing
+python deploy/generate-env.py          # once: deploy/.env with fresh secrets
+docker compose -f deploy/docker-compose.yml up -d
 python -m pip install -r scripts/requirements-lab4.txt
 python scripts/lab4-prepare-postman.py
 ```

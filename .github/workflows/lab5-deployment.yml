@@ -17,6 +17,12 @@ jobs:
       - name: Validate Compose and ETL shell syntax
         run: |
           python3 deploy/db-ha/generate.py --check
+          python3 deploy/render-compose.py --check
+          docker compose --env-file deploy/.env.example -f deploy/docker-compose.yml \
+            --profile analytics config --quiet
+          docker compose --env-file deploy/.env.example -f deploy/docker-compose.yml \
+            -f deploy/docker-compose.lab5-2pc.yml --profile analytics --profile maintenance config --quiet
+          python3 -m py_compile deploy/generate-env.py deploy/render-compose.py
           docker compose --env-file deploy/.env.example -p pad-lab5 \
             -f deploy/docker-compose.lab4.yml -f deploy/docker-compose.lab5.yml \
             --profile analytics config --quiet
