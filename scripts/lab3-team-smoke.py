@@ -138,7 +138,7 @@ def main():
     sql = ("SELECT json_agg(json_build_object('question_id',q.question_id,'option_index',q.correct_option)) "
            "FROM exam_questions e JOIN questions q USING(question_id) WHERE e.exam_id='" + exam_id + "'")
     answers = json.loads(subprocess.check_output([
-        "docker", "compose", "-f", "deploy/docker-compose.lab3.yml", "exec", "-T", "exam-db",
+        "docker", "compose", "--project-directory", "deploy", "-f", "deploy/legacy/docker-compose.lab3.yml", "exec", "-T", "exam-db",
         "psql", "-U", "exam", "-d", "exam_db", "-At", "-c", sql,
     ], cwd=ROOT, text=True))
     for answer in answers:
@@ -153,12 +153,12 @@ def main():
     if args.scale_demo:
         for service in SERVICES:
             try:
-                subprocess.run(["docker", "compose", "-f", "deploy/docker-compose.lab3.yml", "up", "-d", "--no-deps", "--pull", "never", "--scale", service + "=3", service], cwd=ROOT, check=True, capture_output=True)
+                subprocess.run(["docker", "compose", "--project-directory", "deploy", "-f", "deploy/legacy/docker-compose.lab3.yml", "up", "-d", "--no-deps", "--pull", "never", "--scale", service + "=3", service], cwd=ROOT, check=True, capture_output=True)
                 eventually(lambda: len(active(service)) == 3)
                 selected = {request(api, f"/{service}/api/v1/status")[1]["X-Service-Instance"] for _ in range(6)}
                 assert len(selected) == 3
             finally:
-                subprocess.run(["docker", "compose", "-f", "deploy/docker-compose.lab3.yml", "up", "-d", "--no-deps", "--pull", "never", "--scale", service + "=2", service], cwd=ROOT, check=True, capture_output=True)
+                subprocess.run(["docker", "compose", "--project-directory", "deploy", "-f", "deploy/legacy/docker-compose.lab3.yml", "up", "-d", "--no-deps", "--pull", "never", "--scale", service + "=2", service], cwd=ROOT, check=True, capture_output=True)
             eventually(lambda: len(active(service)) == 2)
             print("PASS:", service, "dynamic scaling 2 -> 3 -> 2", flush=True)
 
@@ -254,7 +254,7 @@ def game_demo(api, player_id, player_auth, service_auth):
     sql = ("SELECT json_agg(json_build_object('question_id',q.question_id,'option_index',q.correct_option)) "
            "FROM exam_questions e JOIN questions q USING(question_id) WHERE e.exam_id='" + exam_id + "'")
     answers = json.loads(subprocess.check_output([
-        "docker", "compose", "-f", "deploy/docker-compose.lab3.yml", "exec", "-T", "exam-db",
+        "docker", "compose", "--project-directory", "deploy", "-f", "deploy/legacy/docker-compose.lab3.yml", "exec", "-T", "exam-db",
         "psql", "-U", "exam", "-d", "exam_db", "-At", "-c", sql,
     ], cwd=ROOT, text=True))
     for answer in answers:
@@ -287,7 +287,7 @@ def game_demo(api, player_id, player_auth, service_auth):
     def callback_received():
         query = "SELECT count(*) FROM received_events WHERE fingerprint LIKE '%" + lobby_id + "%'"
         count = subprocess.check_output([
-            "docker", "compose", "-f", "deploy/docker-compose.lab3.yml", "exec", "-T", "game-db",
+            "docker", "compose", "--project-directory", "deploy", "-f", "deploy/legacy/docker-compose.lab3.yml", "exec", "-T", "game-db",
             "psql", "-U", "game", "-d", "game_db", "-At", "-c", query,
         ], cwd=ROOT, text=True).strip()
         return int(count) == 1
