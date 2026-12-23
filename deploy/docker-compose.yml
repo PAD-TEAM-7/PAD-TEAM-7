@@ -402,7 +402,7 @@ services:
       - "WORLD_SERVICE_URL=http://message-broker:8600/world-service"
       - "ZOMBIE_SERVICE_URL=http://message-broker:8600/zombie-service"
       - "LAB5_CRAFT_SAGAS=1"
-    image: nnick34567890/crafting-service:5.1.0
+    image: nnick34567890/crafting-service:5.1.1
     networks:
       default: null
     restart: unless-stopped

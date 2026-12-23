@@ -93,7 +93,7 @@ Service-to-service traffic uses gRPC through the Broker; the Gateway serves play
 | Player, Game | `geografix/player-service:4.0.1`, `geografix/game-service:4.0.0` | Islam (`geografix`) |
 | Exam, World | `artflow/exam-service:4.0.0`, `artflow/world-service:4.0.1` | Artiom (`artflow`) |
 | Zombie, Resource | `unstoppabledestroyer/zombie-service:4.0.0`, `unstoppabledestroyer/resource-service:4.0.0` | Maxim (`unstoppabledestroyer`) |
-| Base, Crafting | `nnick34567890/base-service:4.0.0`, `nnick34567890/crafting-service:5.1.0` | Nichita (`nnick34567890`) |
+| Base, Crafting | `nnick34567890/base-service:4.0.0`, `nnick34567890/crafting-service:5.1.1` | Nichita (`nnick34567890`) |
 | PostgreSQL router | Built locally from [`deploy/db-ha`](deploy/db-ha) on the first `up` | Team |
 | Infrastructure | `postgres:16-alpine`, `redis:7.4-alpine`, `prom/prometheus:v3.3.1`, `grafana/grafana:12.0.2`, `alpine:3.22` | Upstream |
 
