@@ -1141,7 +1141,7 @@ services:
       - "SERVICE_JWT_SECRET=${SERVICE_JWT_SECRET:?Set SERVICE_JWT_SECRET}"
       - "SYSTEM_LOG_DIR=/logs"
       - "TASK_TIMEOUT_SECONDS=${PLAYER_TASK_TIMEOUT_SECONDS:-15}"
-    image: "geografix/player-service:${LAB4_PLAYER_VERSION:-4.0.0}"
+    image: "geografix/player-service:${LAB4_PLAYER_VERSION:-4.0.1}"
     networks:
       default: null
     restart: unless-stopped
