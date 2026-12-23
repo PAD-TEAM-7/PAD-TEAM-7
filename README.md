@@ -90,10 +90,10 @@ Service-to-service traffic uses gRPC through the Broker; the Gateway serves play
 | Gateway | `artflow/gateway:5.0.0` | Artiom (`artflow`) |
 | Message Broker | `unstoppabledestroyer/message-broker:5.0.0` | Maxim (`unstoppabledestroyer`) |
 | Service Discovery | `geografix/service-discovery:4.0.0` | Islam (`geografix`) |
-| Player, Game | `geografix/player-service:4.0.0`, `geografix/game-service:4.0.0` | Islam (`geografix`) |
+| Player, Game | `geografix/player-service:4.0.1`, `geografix/game-service:4.0.0` | Islam (`geografix`) |
 | Exam, World | `artflow/exam-service:4.0.0`, `artflow/world-service:4.0.1` | Artiom (`artflow`) |
 | Zombie, Resource | `unstoppabledestroyer/zombie-service:4.0.0`, `unstoppabledestroyer/resource-service:4.0.0` | Maxim (`unstoppabledestroyer`) |
-| Base, Crafting | `nnick34567890/base-service:4.0.0`, `nnick34567890/crafting-service:5.1.0` | Nichita (`nnick34567890`) |
+| Base, Crafting | `nnick34567890/base-service:4.0.0`, `nnick34567890/crafting-service:5.1.1` | Nichita (`nnick34567890`) |
 | PostgreSQL router | Built locally from [`deploy/db-ha`](deploy/db-ha) on the first `up` | Team |
 | Infrastructure | `postgres:16-alpine`, `redis:7.4-alpine`, `prom/prometheus:v3.3.1`, `grafana/grafana:12.0.2`, `alpine:3.22` | Upstream |
 
@@ -313,7 +313,7 @@ The restart check passed with the Lab 5 database failover and cache overlays ena
 
 ### Published Lab 5 images
 
-Broker `5.0.0`, Crafting `5.1.0` and Gateway `5.0.0` are pinned in
+Broker `5.0.0`, Crafting `5.1.1` and Gateway `5.0.0` are pinned in
 [`deploy/docker-compose.yml`](deploy/docker-compose.yml) with the `4.0.x` releases of the other
 services. See [published images](#published-images) for the full list and owners.
 
@@ -608,10 +608,10 @@ Crafting (item delivery, level gating) · Base (Kiki rewards, cosmetic ownership
 | `POST` | `/api/v1/players/login` | public | Authenticate, receive tokens |
 | `POST` | `/api/v1/players/refresh` | public | Exchange a refresh token |
 | `GET` | `/api/v1/auth/jwks` | public | Public keys for token validation |
-| `GET` | `/api/v1/players/{player_id}` | player | Public profile |
+| `GET` | `/api/v1/players/{player_id}` | player / service | Public profile |
 | `PATCH` | `/api/v1/players/{player_id}` | player | Update own profile |
 | `POST` | `/api/v1/players/{player_id}/xp` | service | Award XP |
-| `GET` | `/api/v1/players/{player_id}/inventory` | player | Full inventory |
+| `GET` | `/api/v1/players/{player_id}/inventory` | player / service | Full inventory |
 | `PATCH` | `/api/v1/players/{player_id}/inventory` | service | Add or remove items |
 | `POST` | `/api/v1/players/{player_id}/friends` | player | Send a friend request |
 | `GET` | `/api/v1/players/{player_id}/friends` | player | Friends and their presence |
@@ -690,8 +690,9 @@ Errors: `401 REFRESH_TOKEN_INVALID` · `401 REFRESH_TOKEN_EXPIRED`
 
 ---
 
-**`GET /api/v1/players/{player_id}`** — public profile.
-Headers: `Authorization: Bearer <jwt>`
+**`GET /api/v1/players/{player_id}`** — public profile. Crafting also reads it, with a service token
+through the Broker, to check level-locked recipes (Player `4.0.1` and later).
+Headers: `Authorization: Bearer <jwt>` or `Bearer <service_jwt>`
 
 `200 OK`
 

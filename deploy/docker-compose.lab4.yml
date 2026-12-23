@@ -169,7 +169,7 @@ services:
       retries: 20
 
   player-service:
-    image: geografix/player-service:${LAB4_PLAYER_VERSION:-4.0.0}
+    image: geografix/player-service:${LAB4_PLAYER_VERSION:-4.0.1}
     restart: unless-stopped
     deploy: {replicas: 2}
     environment:

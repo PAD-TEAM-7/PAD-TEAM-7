@@ -79,10 +79,10 @@ to demonstrate PostgreSQL replication and promotion.
 ## Crafting availability diagnostic
 
 Run [the separate availability diagnostic](lab5-crafting-diagnostics.postman_collection.json)
-against fresh fixtures to check `GET /api/v1/recipes/available`. The public
-contract expects `200`. The released service returned `403` in the live check.
-The diagnostic retains the `200` assertion. The main Lab 5 collection verifies
-the working catalogue, preview, craft and replay paths.
+against fresh fixtures to check `GET /api/v1/recipes/available` in isolation, or
+run the full Lab 5 collection where request `04 Available recipes` is now part
+of the Crafting folder (resolved across Player `4.0.1`, World `4.0.1`, and
+Crafting `5.1.1`).
 
 ## Native gRPC and grades 6–10
 

@@ -235,8 +235,9 @@ def build():
     crafting = [request("01 Recipe catalogue", "GET", "/api/v1/recipes"),
         request("02 Filter recipes", "GET", "/api/v1/recipes?category=defense"),
         request("03 Recipe detail", "GET", "/api/v1/recipes/recipe-barricade-kit"),
-        request("04 Available recipes - known service regression", "GET", "/api/v1/recipes/available?player_id={{playerId}}&lobby_id={{lobbyId}}&base_id={{baseId}}",
-                description="Expected 200. Current release fails: Crafting requests Player profile with a service identity (403) and World /api/v1/wings?lobby_id=... (404; current World API is /api/v1/worlds/{lobbyId}/wings with player auth). Keep this assertion failing until the service integration is fixed; do not treat 403/404 as success."),
+        request("04 Available recipes", "GET", "/api/v1/recipes/available?player_id={{playerId}}&lobby_id={{lobbyId}}&base_id={{baseId}}",
+                checks=('pm.test("Recipe availability list", () => pm.expect(pm.response.json().items).to.be.an("array").that.is.not.empty);',),
+                description="Evaluates player level (Player 4.0.1), passed courses (Exam 4.0.0), unlocked wings (World 4.0.1) and workbench level (Base 4.0.0) through Broker gRPC."),
         request("05 Preview verifies real Resource balances", "POST", "/api/v1/recipes/recipe-barricade-kit/preview",
                 dict(player_id="{{playerId}}", lobby_id="{{lobbyId}}", base_id="{{baseId}}"),
                 checks=('pm.test("Real materials verified", () => pm.expect(pm.response.json().materials_verified).to.eql(true));',
@@ -288,12 +289,11 @@ def build():
                  collection("complete team demonstration", list(groups.items()), lab=4)}
     lab5 = {service: [*items, replica_check(service)] for service, items in groups.items()
             if service not in ("gateway", "message-broker", "service-discovery")}
-    # Keep the positive contract assertion runnable without blocking unrelated demonstrations.
+    # Keep the standalone availability diagnostic runnable alongside the full Lab 5 suite.
     artifacts["postman/lab5-crafting-diagnostics.postman_collection.json"] = collection(
         "Crafting availability regression", [("Expected public contract", [crafting[3]])]
     )
-    lab5["crafting"].remove(crafting[3])
-    lab5["crafting"][4:7] = [
+    lab5["crafting"][5:8] = [
         request("06 Start a real Crafting settlement", "POST", "/api/v1/crafts", craft_body, (201, 202),
                 capture={"jobId": "data.job_id"}, key="{{craftKey}}",
                 before=('pm.environment.set("craftKey", pm.variables.replaceIn("{{$guid}}"));',
