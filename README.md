@@ -2370,7 +2370,7 @@ configuration) · Crafting (wing-gated recipes).
 | --- | --- | --- | --- |
 | `POST` | `/api/v1/worlds` | service | Generate a world for a lobby |
 | `GET` | `/api/v1/worlds/{lobby_id}` | player | Full map |
-| `GET` | `/api/v1/worlds/{lobby_id}/wings` | player | Wings and unlock state |
+| `GET` | `/api/v1/worlds/{lobby_id}/wings` | player / service | Wings and unlock state |
 | `GET` | `/api/v1/worlds/{lobby_id}/rooms` | player | Rooms, filterable |
 | `GET` | `/api/v1/rooms/{room_id}` | player / service | One room with its nodes |
 | `GET` | `/api/v1/worlds/{lobby_id}/nodes` | service | Resource nodes |
@@ -2432,8 +2432,9 @@ Headers: `Authorization: Bearer <jwt>`
 
 ---
 
-**`GET /api/v1/worlds/{lobby_id}/wings`**
-Headers: `Authorization: Bearer <jwt>`
+**`GET /api/v1/worlds/{lobby_id}/wings`** — Crafting also reads it, with a service token through the
+Broker, to check wing-locked recipes (World `4.0.1` and later).
+Headers: `Authorization: Bearer <jwt>` or `Bearer <service_jwt>`
 
 `200 OK`
 
