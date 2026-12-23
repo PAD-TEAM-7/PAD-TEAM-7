@@ -1,15 +1,170 @@
 # In Kahoots with the Undead
 
-## Lab 5 warehouse and ETL
+FAF.PAD21.1, Autumn 2026, PAD-TEAM-7. Current release: Lab 5.
 
-Use the Lab 4 deployment with the Lab 5 overlay. Set a fresh
-`WAREHOUSE_PASSWORD` in your local `deploy/.env`. Stop the Lab 4 project
-first if its host ports are in use. The separate project name isolates volumes.
+Distributed systems project: surviving the university exam season during a zombie apocalypse.
+Players wake up in FAF Cab from the power nap of the century, armed with an axe and a laptop, and
+must survive the end of the semester by gathering resources, expanding their base and clearing out
+zombies — all while exams are still in session.
+
+This is the **Common Public Repository (CPR)**: the deployment, the system design, the complete
+communication contract between the eight domain services and the API Gateway, and the team's
+engineering workflow. The services themselves live in private repositories linked as submodules;
+their images on Docker Hub are public, so running the system needs no private access.
+
+## Contents
+
+- [Quick start (Lab 5)](#quick-start-lab-5): start, endpoints, images, logs, stop, known quirks
+- [Lab 5 features](#lab-5-features): warehouse, replication and failover, cache, Crafting settlement
+- [Lab 4: durable gRPC message broker](#lab-4-durable-grpc-message-broker) · [Lab 3: eight-service scaling](#lab-3-eight-service-scaling)
+- [At a glance](#at-a-glance) and the [current architecture](#current-architecture) ([detailed](docs/architecture.md))
+- Design document (Laboratories 0–2): [team and ownership](#team-and-ownership),
+  [service boundaries](#service-boundaries), [technology choices](#technology-choices-and-trade-offs),
+  [data management](#data-management), [API conventions](#api-conventions),
+  [authentication](#authentication-and-authorization), [event catalogue](#event-catalogue),
+  [failure and consistency model](#failure-and-consistency-model)
+- [Communication contract](#communication-contract): [Player](#1-player-service) ·
+  [Game](#2-game-service) · [Exam](#3-exam-service) · [World](#4-world-service) ·
+  [Zombie](#5-zombie-service) · [Resource](#6-resource-service) · [Base](#7-base-service) ·
+  [Crafting](#8-crafting-service)
+- [GitHub workflow](#github-workflow) · [Repository layout](#repository-layout) · [Glossary](#glossary)
+- History: [Lab 2 deployment and Gateway](docs/history/lab2-deployment.md) ·
+  [superseded Compose files](deploy/legacy/README.md)
+
+---
+
+## Quick start (Lab 5)
+
+### Requirements
+
+- Docker with Docker Compose v2.20+ (Docker Desktop on Windows and macOS); the stack uses about 2 GB of memory
+- Python 3.10+ for the environment and Postman preparation scripts
+- Free localhost ports `28080`, `28002`, `28012`, `28500`, `28600`, `28601`, `23000`, `29090`
+- Internet access on the first run, to pull the images
+
+### Start
+
+From the CPR root (submodules are not needed):
+
+```sh
+python deploy/generate-env.py                        # once: deploy/.env with fresh random secrets
+docker compose -f deploy/docker-compose.yml up -d    # pulls the images, builds the local db-router
+docker compose -f deploy/docker-compose.yml ps       # wait until the *-db and workers are healthy
+```
+
+[`deploy/.env.example`](deploy/.env.example) lists every variable, which ones are required and how
+to generate each secret by hand if you prefer. The first start takes a minute or two while the
+databases initialise their replicas; each service applies its own migrations on start-up.
+
+To exercise the system, prepare real fixtures (two accounts, a lobby with its World and Base,
+Resource balances, a damaged barricade and an active exam) and import the printed private
+environment into Postman together with [the complete Lab 5 collection](postman/lab5.postman_collection.json):
+
+```sh
+python -m pip install -r scripts/requirements-lab4.txt
+python scripts/lab4-prepare-postman.py
+npx newman run postman/lab5.postman_collection.json -e <printed environment path> --delay-request 300
+```
+
+The [Postman guide](postman/README.md) covers the individual service collections and native gRPC.
+
+### Endpoints
+
+| Endpoint | Address | Authentication |
+| --- | --- | --- |
+| Gateway: every player-facing REST route | `http://localhost:28080` | Player JWT from `POST /api/v1/players/login` (register first with `POST /api/v1/players/register`) |
+| Game WebSockets, replica 1 and 2 | `ws://localhost:28002`, `ws://localhost:28012` | Negotiated through Gateway, then direct |
+| Service Discovery | `http://localhost:28500` | `Authorization: Bearer <DISCOVERY_TOKEN>` |
+| Message Broker gRPC data plane | `localhost:28600` | Service JWT, audience `message-broker` ([protobuf](contracts/broker/v1/broker.proto)) |
+| Message Broker management | `http://localhost:28601` | `Authorization: Bearer <BROKER_ADMIN_TOKEN>` |
+| Grafana | `http://localhost:23000` | `admin` / `<GRAFANA_ADMIN_PASSWORD>` |
+| Prometheus | `http://localhost:29090` | None |
+
+Everything binds to `127.0.0.1`. Values in `<angle brackets>` come from your `deploy/.env`.
+Service-to-service traffic uses gRPC through the Broker; the Gateway serves players only.
+
+### Published images
+
+| Component | Image | Docker Hub owner |
+| --- | --- | --- |
+| Gateway | `artflow/gateway:5.0.0` | Artiom (`artflow`) |
+| Message Broker | `unstoppabledestroyer/message-broker:5.0.0` | Maxim (`unstoppabledestroyer`) |
+| Service Discovery | `geografix/service-discovery:4.0.0` | Islam (`geografix`) |
+| Player, Game | `geografix/player-service:4.0.1`, `geografix/game-service:4.0.0` | Islam (`geografix`) |
+| Exam, World | `artflow/exam-service:4.0.0`, `artflow/world-service:4.0.1` | Artiom (`artflow`) |
+| Zombie, Resource | `unstoppabledestroyer/zombie-service:4.0.0`, `unstoppabledestroyer/resource-service:4.0.0` | Maxim (`unstoppabledestroyer`) |
+| Base, Crafting | `nnick34567890/base-service:4.0.0`, `nnick34567890/crafting-service:5.1.1` | Nichita (`nnick34567890`) |
+| PostgreSQL router | Built locally from [`deploy/db-ha`](deploy/db-ha) on the first `up` | Team |
+| Infrastructure | `postgres:16-alpine`, `redis:7.4-alpine`, `prom/prometheus:v3.3.1`, `grafana/grafana:12.0.2`, `alpine:3.22` | Upstream |
+
+Each domain service runs two replicas. The versions are pinned in
+[`deploy/docker-compose.yml`](deploy/docker-compose.yml); `LAB4_<SERVICE>_VERSION` in `deploy/.env`
+overrides a domain service tag when validating a fix.
+
+### Download the system logs
+
+Every service, the Gateway, the Broker and Discovery write rotating log files to one shared volume.
+The Broker management API returns all of them as one ZIP (up to 16 MiB; a file that would pass the cap is skipped):
+
+```sh
+# Linux / macOS / Git Bash
+TOKEN=$(grep '^BROKER_ADMIN_TOKEN=' deploy/.env | cut -d= -f2-)
+curl -fsS -H "Authorization: Bearer $TOKEN" -o pad-system-logs.zip http://localhost:28601/v1/logs/download
+```
 
 ```powershell
-$lab5 = @('-p', 'pad-lab5', '-f', 'deploy/docker-compose.lab4.yml', '-f', 'deploy/docker-compose.lab5.yml')
-docker compose @lab5 up -d
-# Once the application workers are ready and their migrations have completed:
+# Windows PowerShell
+$token = (Select-String '^BROKER_ADMIN_TOKEN=(.+)$' deploy/.env).Matches[0].Groups[1].Value
+Invoke-WebRequest http://localhost:28601/v1/logs/download -Headers @{ Authorization = "Bearer $token" } -OutFile pad-system-logs.zip
+```
+
+The archive has one folder per component (`gateway/`, `message-broker/`, `player-service/`, …).
+In Postman, choose **Send and Download** on Broker request 05. For one container's console output,
+use `docker compose -f deploy/docker-compose.yml logs --since 10m <service>`.
+
+### Stop and reset
+
+```sh
+docker compose -f deploy/docker-compose.yml down       # keep the data volumes
+docker compose -f deploy/docker-compose.yml down -v    # delete all data; needed after rotating secrets
+```
+
+### Compose files
+
+| File | Purpose |
+| --- | --- |
+| [`deploy/docker-compose.yml`](deploy/docker-compose.yml) | The complete Lab 5 stack. Generated, so do not edit it by hand |
+| [`deploy/docker-compose.lab5-2pc.yml`](deploy/docker-compose.lab5-2pc.yml) | Optional overlay: two-phase commit for Crafting ([details](#crafting-two-phase-commit)) |
+| `deploy/docker-compose.lab4.yml` and `deploy/docker-compose.lab5*.yml` | Sources of the generated file. Change one, then run `python deploy/render-compose.py`; CI rejects a stale file |
+| [`deploy/docker-compose.lab4.build.yml`](deploy/docker-compose.lab4.build.yml) | Team development only: build the services from their private submodules |
+| [`deploy/legacy/`](deploy/legacy/README.md) | Superseded Lab 2 and Lab 3 deployments, kept for history |
+
+### Known quirks
+
+- `BROKER_DATA_KEY` must be base64 of exactly 32 bytes or the Broker refuses to start. Keep the same
+  key while the `broker_data` volume exists: work queued under the old key cannot be read after a change.
+- PostgreSQL applies the database passwords only when a volume is first created. After changing them
+  in `deploy/.env`, run `down -v` before the next `up`.
+- Every port binds to `127.0.0.1`. To let other machines in, tunnel the Gateway (`ngrok http 28080`)
+  and the Game ports, then set `LAB4_GAME_WS_URL` and `LAB4_GAME2_WS_URL` in `deploy/.env`: Game hands
+  clients `ws://localhost:28002` and `ws://localhost:28012` by default.
+- The Postman fixtures change as the collections run (exam submission, upgrades, crafts) and the
+  active exam expires. Rerun `scripts/lab4-prepare-postman.py` and reimport the environment before
+  each run.
+- On SELinux hosts (Fedora, RHEL) the shared log volume and the read-only configuration mounts use
+  the `z` option, so Docker relabels them. No manual `chcon` is needed.
+
+---
+
+## Lab 5 features
+
+### Warehouse and ETL
+
+The analytics warehouse is part of the Lab 5 stack. Once the application workers are ready and
+their migrations have completed:
+
+```powershell
+$lab5 = @('-f', 'deploy/docker-compose.yml')
 docker compose @lab5 run --rm warehouse-etl
 docker compose @lab5 exec -T warehouse psql -U warehouse -d pad_warehouse -c 'TABLE analytics.latest;'
 ```
@@ -22,15 +177,14 @@ slightly different times. See the [Lab 5 architecture](docs/architecture.md).
 
 ### PostgreSQL replication and failover
 
-Add `-f deploy/docker-compose.lab5-ha.yml` to the Lab 5 Compose arguments.
-Start with `docker compose @lab5 up -d --build --wait`. Each domain database
+Replication is part of the Lab 5 stack. Each domain database
 starts with one writer and two physical streaming standbys on independent
 volumes. Both application replicas and ETL use the same internal writer address
 on `db-router`. The router sends each new connection to the sole PostgreSQL
 node that is out of recovery.
 
 To demonstrate all eight databases, run the following against a fresh test
-project started with that overlay. This promotes the first standby in each
+deployment. This promotes the first standby in each
 cluster, so run it once per test deployment.
 
 ```powershell
@@ -55,9 +209,7 @@ Player/Game, Zombie/Resource, Exam/World and Base/Crafting business flows. Use
 
 ### GET and authentication cache
 
-Set a fresh `LAB5_CACHE_PASSWORD` in the local environment. Add
-`-f deploy/docker-compose.lab5-cache.yml` to the Compose arguments, followed
-by the [release overlay](#published-lab-5-images).
+The cache is part of the Lab 5 stack; `LAB5_CACHE_PASSWORD` in `deploy/.env` protects it.
 
 With the same player token, call `GET /api/v1/courses`,
 `GET /api/v1/recipes`, or `GET /api/v1/zombie-types` twice. The first
@@ -87,13 +239,14 @@ restarted Broker resolves the same transaction IDs and checks committed markers
 before replying. This mode applies to the Crafting settlement; it does not
 change the transaction protocol of other business workflows.
 
-Use a dedicated Compose project. Add the saga overlay and then
-`-f deploy/docker-compose.lab5-2pc.yml` after the HA overlay. Set a unique
-local `LAB5_TPC_PASSWORD` for the restricted participant roles. After the
-services are healthy and migrations have completed:
+Use a dedicated Compose project with the optional overlay. Stop the main project first: both
+use the same host ports. `LAB5_TPC_PASSWORD` in `deploy/.env` secures the restricted
+participant roles. Start it, and once the services are healthy and migrations have completed:
 
 ```powershell
-docker compose @lab5 run --rm two-phase-install
+$tpc = @('-p', 'pad-lab5-2pc', '-f', 'deploy/docker-compose.yml', '-f', 'deploy/docker-compose.lab5-2pc.yml')
+docker compose @tpc up -d
+docker compose @tpc run --rm two-phase-install
 python scripts/lab5-2pc-smoke.py --project pad-lab5-2pc
 ```
 
@@ -117,8 +270,7 @@ pending for recovery. Test failover at a caught-up standby when demonstrating
 
 ### Broker-coordinated Crafting settlement
 
-Add `-f deploy/docker-compose.lab5-sagas.yml` to the Lab 5 flags, followed by
-the [release overlay](#published-lab-5-images). Only new jobs use Broker
+Broker settlement is enabled in the Lab 5 stack. Only new jobs use Broker
 settlement. Existing jobs retain their original recovery mode.
 
 Crafting validates recipes and owns the job record. Broker stores the settlement
@@ -161,16 +313,15 @@ The restart check passed with the Lab 5 database failover and cache overlays ena
 
 ### Published Lab 5 images
 
-Broker `5.0.0`, Crafting `5.1.0` and Gateway `5.0.0` are published. Append
-`-f deploy/docker-compose.lab5-release.yml` to the Compose arguments. If the HA
-overlay is enabled, build the internal PostgreSQL router with
-`docker compose @lab5 build db-router`, then run
-`docker compose @lab5 up -d --no-build --pull missing`. This keeps the released
-service versions explicit and leaves the existing Lab 4 image pins intact.
+Broker `5.0.0`, Crafting `5.1.1` and Gateway `5.0.0` are pinned in
+[`deploy/docker-compose.yml`](deploy/docker-compose.yml) with the `4.0.x` releases of the other
+services. See [published images](#published-images) for the full list and owners.
+
 
 ## Lab 4: durable gRPC message broker
 
-Lab 4 adds a Python broker with subscriber/topic queues, native gRPC workers in all
+Lab 4's stack is the base of the Lab 5 release above; run Lab 4 on its own only to reproduce
+its acceptance scripts. Lab 4 adds a Python broker with subscriber/topic queues, native gRPC workers in all
 eight domain services, encrypted durable delivery, dead letters, load-aware
 routing and operational log export. Gateway exposes user operations; internal
 service commands use the broker directly. See the [runtime topology](docs/architecture.md#runtime-topology)
@@ -218,23 +369,45 @@ management, including ZIP log download, current topics and dead letters.
 
 The Lab 3 deployment adds Python Service Discovery and two replicas of all eight domain services,
 dynamic routing, lobby affinity, health/load monitoring, SMTP alerts and circuit-breaker removal.
-The image-only deployment is [`deploy/docker-compose.lab3.yml`](deploy/docker-compose.lab3.yml).
+The image-only deployment is [`deploy/legacy/docker-compose.lab3.yml`](deploy/legacy/docker-compose.lab3.yml)
+(run it with `--project-directory deploy`, see [legacy deployments](deploy/legacy/README.md)).
 Run `python scripts/lab3-smoke.py` or `python scripts/lab3-maxim-smoke.py --fault-demo`
 from the CPR root to verify the running stack. `scripts/lab3-team-smoke.py` covers
 the full team business flow. The Lab 3 deployment remains independently reproducible.
 
 
-**FAF.PAD21.1 — Autumn 2026 · Laboratories 0–2**
-Distributed systems project: surviving the university exam season during a zombie apocalypse.
+Copy `deploy/.env.example` to a local `deploy/.env`, supply the database,
+authentication and Discovery secrets, and configure SMTP locally for developer alerts.
 
-Players wake up in FAF Cab from the power nap of the century, armed with an axe and a laptop, and
-must survive the end of the semester by gathering resources, expanding their base and clearing out
-zombies — all while exams are still in session. Not even the professors turning undead is cause
-enough to cancel the PBL presentations.
+```powershell
+docker compose --project-directory deploy -f deploy/legacy/docker-compose.lab3.yml pull
+docker compose --project-directory deploy -f deploy/legacy/docker-compose.lab3.yml up -d
+python scripts/lab3-team-smoke.py
+```
 
-This is the **Common Public Repository (CPR)**. It holds the system design, the complete
-communication contract between eight domain services and the API Gateway, and the team's engineering workflow. The
-services themselves live in private repositories linked here as submodules.
+The Gateway listens on `http://localhost:18080`, and Discovery on
+`http://localhost:18500` (its authenticated API is documented at `/docs`).
+All eight domain services run with two registered instances. Base and Crafting use
+`3.0.1`, Exam uses `3.0.2`, and World uses `3.0.3`. Separate databases store domain state;
+replicas of one service share its database. Game retains lobby/WebSocket ownership.
+
+For local builds, add `-f deploy/legacy/docker-compose.lab3.build.yml` to the Compose command
+and run `build` before `up`. `python scripts/lab3-team-smoke.py --scale-demo --fault-demo`
+additionally exercises 2/3-instance scaling, critical-load alerts and removal after
+three real failing Gateway requests. The fault demo uses temporary local fixture
+ports 19090-19093 and sends emails through the configured alert channel. Fixtures
+are deregistered and replicas return to two after each demonstration.
+
+Crafting still authenticates signed Gateway identity. The Gateway also forwards its
+player token so a preview can read that player's lobby-scoped Resource balances;
+service callers cannot impersonate players for this read. Actual crafting uses
+service authentication and atomic Resource consumption, followed by idempotent
+Player inventory delivery.
+
+The team smoke check creates fresh demo records and uses the exam database only to
+read answers for its own generated verification exam; answers are never printed or
+exposed through a new API. Presentation guides and audit notes remain local.
+
 
 ---
 
@@ -251,6 +424,8 @@ services themselves live in private repositories linked here as submodules.
 | 7 | Base Service | Gancear Nichita | TypeScript | `8007` | `base_db` |
 | 8 | Crafting Service | Gancear Nichita | TypeScript | `8008` | `crafting_db` |
 | 9 | [Gateway Service](./gateway-service) | Shared team | Python | `8080` | None |
+
+Ports are the container ports. On the host only the [Lab 5 endpoints](#endpoints) are published.
 
 ### Current architecture
 
@@ -282,187 +457,12 @@ Crafting settlement protocols.
 
 ---
 
-## Running the system
+## Design document (Laboratories 0–2)
 
-Every service is published on DockerHub as a **public image tagged with its version**. The team
-deployment in [`deploy/docker-compose.yml`](./deploy/docker-compose.yml) runs those images directly.
-It uses no Dockerfiles and builds nothing. Each domain service gets its own PostgreSQL 16 database,
-persisted in a named volume; the stateless Gateway needs no database.
-
-### Requirements
-
-- Docker with Docker Compose v2 (Docker Desktop on Windows and macOS)
-- Free host ports `8080` (API Gateway) and `8002` (Game Service WebSocket). The other services
-  are not published: everything goes through the gateway
-- Internet access on the first run, to pull the images
-
-### Published images for the default Lab 2 Compose file
-
-| Service | Owner | Image | Version | Port | Postman collection |
-| --- | --- | --- | --- | --- | --- |
-| Player Service | Islam Abu Koush | [`geografix/player-service`](https://hub.docker.com/r/geografix/player-service) | `2.0.2` | `8001` | [`postman/player-service.postman_collection.json`](./postman/player-service.postman_collection.json) |
-| Game Service | Islam Abu Koush | [`geografix/game-service`](https://hub.docker.com/r/geografix/game-service) | `2.0.1` | `8002` | [`postman/game-service.postman_collection.json`](./postman/game-service.postman_collection.json) |
-| Exam Service | Ilico Artemie | [`artflow/exam-service`](https://hub.docker.com/r/artflow/exam-service) | `2.0.0` | `8003` | [`postman/exam-service.postman_collection.json`](./postman/exam-service.postman_collection.json) |
-| World Service | Ilico Artemie | [`artflow/world-service`](https://hub.docker.com/r/artflow/world-service) | `2.0.0` | `8004` | [`postman/world-service.postman_collection.json`](./postman/world-service.postman_collection.json) |
-| Zombie Service | Roenco Maxim | [`unstoppabledestroyer/zombie-service`](https://hub.docker.com/r/unstoppabledestroyer/zombie-service) | `2.0.0` | `8005` | [`postman/zombie-service.postman_collection.json`](./postman/zombie-service.postman_collection.json) |
-| Resource Service | Roenco Maxim | [`unstoppabledestroyer/resource-service`](https://hub.docker.com/r/unstoppabledestroyer/resource-service) | `2.0.0` | `8006` | [`postman/resource-service.postman_collection.json`](./postman/resource-service.postman_collection.json) |
-| Base Service | Gancear Nichita | [`nnick34567890/base-service`](https://hub.docker.com/r/nnick34567890/base-service) | `2.1.2` | `8007` | [`postman/base-service.postman_collection.json`](./postman/base-service.postman_collection.json) |
-| Crafting Service | Gancear Nichita | [`nnick34567890/crafting-service`](https://hub.docker.com/r/nnick34567890/crafting-service) | `2.1.2` | `8008` | [`postman/crafting-service.postman_collection.json`](./postman/crafting-service.postman_collection.json) |
-| Gateway Service | Ilico Artemie | [`artflow/gateway`](https://hub.docker.com/r/artflow/gateway) | `2.1.0` | `8080` | [`postman/gateway.postman_collection.json`](./postman/gateway.postman_collection.json). Every collection goes through the gateway |
-
-Each owner adds a row here when their service is published, together with its block in
-`deploy/docker-compose.yml`. Service ports are internal to the Docker network since Lab 2;
-`docker compose -f docker-compose.yml -f docker-compose.direct-ports.yml up -d` publishes them
-for debugging.
-
-### Start
-
-```bash
-cd deploy
-cp .env.example .env     # replace every change_me — .env is git-ignored and never committed
-docker compose up -d
-docker compose ps        # every *-db is healthy and every service is Up
-```
-
-- Gateway health: `GET http://localhost:8080/health`
-- Health of every service, through the gateway: `GET http://localhost:8080/health/upstreams`
-- One service: `GET http://localhost:8080/<service>/api/v1/health`, e.g. `/exam-service/api/v1/health`
-- Gateway Swagger UI: `http://localhost:8080/gateway/docs`. Service Swagger UIs (`:8003/docs`,
-  `:8004/docs`) need the direct-ports override above
-- Each service applies its database migrations on startup, so a fresh volume is usable at once.
-  Data survives `docker compose down`. Only `docker compose down -v` deletes it.
-- `SERVICE_JWT_SECRET` must be the **same for every service**, since they sign and verify each other's
-  service tokens with it. `GATEWAY_IDENTITY_SECRET` (at least 32 characters) is shared by the gateway
-  and every service that trusts its identity headers.
-
-### Database scripts
-
-The schema for each database is published in [`deploy/db/`](./deploy/db/), so the stack can create a
-database without anyone cloning a private repository. Each file is mounted into its Postgres
-container's `/docker-entrypoint-initdb.d/`, which runs only on a first, empty volume; every service
-also applies its own schema at boot, so an existing database is left alone either way.
-
-### Testing a service
-
-Start the published Lab 5 stack and generate a private fixture environment
-before running a collection. The [Postman setup guide](postman/README.md) lists
-the individual collections, the full team run and the native gRPC examples.
-
-### Running only part of the team's stack
-
-Every service treats an **empty** `*_SERVICE_URL` as *not deployed* and mocks that dependency: the
-call is logged rather than sent, and a deterministic answer comes back. So any subset of the eight
-services runs on its own, and pointing a variable at a real service removes the mock with no code
-change. What each mock returns is documented in that service's own README.
-
-### Test
-
-Use Collection Runner for the [combined Lab 5 suite](postman/lab5.postman_collection.json)
-or any individual service collection. For command-line runs, use the
-[Newman runner instructions](postman/README.md#execute-actual-postman-assertions-from-the-terminal).
-
-### Optional dependency mocks
-
-A service whose URL is empty in `deploy/.env` is **mocked by its callers**: the request or event is
-logged as `[mock <service>]` with a contract-shaped response instead of being sent. So any subset of
-the team's services can run on its own, and connecting a real one means setting its URL. Game
-Service validates real Player Service tokens through `PLAYER_JWKS_URL`; its development-token route
-remains available only while `AUTH_DEV_TOKENS=true`.
-
-Inside the stack Exam Service already calls World Service. Passing an exam whose course unlocks a
-wing, such as `math-101` or `pad-201`, opens that wing in the player's lobby.
-
----
-
-## API Gateway (Lab 2)
-
-The gateway ([`gateway-service`](./gateway-service), Python) is the **single point of entry**. Every REST request,
-from the client and between services, goes through it. Its README is the full reference. These are
-the rules every service relies on.
-
-### Routing
-
-| Style | Example | Used by |
-| --- | --- | --- |
-| Contract path | `GET /api/v1/courses` → Exam | The client: the paths of this contract, unchanged |
-| Service prefix | `POST /world-service/api/v1/events` → World `/api/v1/events` | Services calling each other, and paths every service has (`/events`, `/health`, `/ready`) |
-
-A service's `<NAME>_SERVICE_URL` is `http://gateway:8080/<name>-service`. HTTP clients must
-**append** the path to that base and not replace it: `new URL(path, base)` in TypeScript drops the
-prefix. Paths no service owns get `404 ROUTE_NOT_FOUND`.
-
-### Authentication: verified at the gateway, never forwarded
-
-The gateway verifies every token: player tokens with Player Service's JWKS (RS256), service
-tokens with `SERVICE_JWT_SECRET` (HS256, `aud` = the target, e.g. `exam-service`; the short
-`exam` and `gateway` are accepted). A protected route without a valid token gets `401` there.
-**`Authorization` is not forwarded.** The service receives the verified caller in signed headers:
-
-| Header | Value |
-| --- | --- |
-| `X-Auth-Kind` | `player` or `service` |
-| `X-Auth-Subject` | player id, or calling service name |
-| `X-Auth-Roles` | comma-separated roles |
-| `X-Auth-Username` | player username (empty for services) |
-| `X-Auth-Timestamp` | Unix seconds at signing |
-| `X-Auth-Signature` | hex HMAC-SHA256 of the canonical string, keyed with `GATEWAY_IDENTITY_SECRET` |
-
-Canonical string: `v1`, kind, subject, roles, username, timestamp, `X-Request-Id`, joined by `\n`.
-A service recomputes the HMAC, compares it in constant time, rejects timestamps older than 60
-seconds, and ignores `Authorization` entirely. The gateway drops any `X-Auth-*` header a client
-sends. Services still verifying tokens themselves are listed in `GATEWAY_LEGACY_AUTH_SERVICES` and keep
-receiving the token until they migrate: see
-[`docs/lab2-gateway-migration.md`](./docs/lab2-gateway-migration.md).
-
-### WebSockets: negotiated, never carried
-
-`GET /ws/v1/lobbies/{lobby_id}` on the gateway (player token) answers
-`{ "url": "ws://<game>/ws/v1/lobbies/{lobby_id}?token=…", "expires_at": … }`. The client opens the
-socket **directly on Game Service** (`GAME_WS_PUBLIC_URL`, port `8002`), so a long-lived stream
-never occupies the gateway. A socket opened on the gateway gets one `redirect` message and close
-code `4302`.
-
-### Timeouts and concurrency limits
-
-The gateway and every service bound their work and say so in the error envelope:
-
-| Status | Code | Meaning |
-| --- | --- | --- |
-| `429` | `CONCURRENCY_LIMIT_REACHED` | Too many requests in progress (gateway, one service through the gateway, or the service itself). `Retry-After: 1` |
-| `504` | `TASK_TIMEOUT` | The request did not finish within the task timeout |
-| `504` | `UPSTREAM_TIMEOUT` | The gateway gave up waiting for the service |
-| `503` | `DEPENDENCY_UNAVAILABLE` | The gateway cannot reach the service |
-
-### Releases
-
-Every repository publishes from GitHub Actions on merge to `main`: `<owner>/<service>:<version>`
-and `:latest`. The major version is the lab number (`2.x.y` for Lab 2), and a published version is
-never overwritten.
-
-## Table of contents
-
-- [Running the system](#running-the-system)
-- [API Gateway (Lab 2)](#api-gateway-lab-2)
-- [Team and ownership](#team-and-ownership)
-- [Service boundaries](#service-boundaries)
-- [Technology choices and trade-offs](#technology-choices-and-trade-offs)
-- [Data management](#data-management)
-- [API conventions](#api-conventions)
-- [Authentication and authorization](#authentication-and-authorization)
-- [Communication contract](#communication-contract)
-  - [1. Player Service](#1-player-service)
-  - [2. Game Service](#2-game-service)
-  - [3. Exam Service](#3-exam-service)
-  - [4. World Service](#4-world-service)
-  - [5. Zombie Service](#5-zombie-service)
-  - [6. Resource Service](#6-resource-service)
-  - [7. Base Service](#7-base-service)
-  - [8. Crafting Service](#8-crafting-service)
-- [Event catalogue](#event-catalogue)
-- [Failure and consistency model](#failure-and-consistency-model)
-- [GitHub workflow](#github-workflow)
-- [Repository layout](#repository-layout)
-- [Glossary](#glossary)
+The original design and the communication contract follow. The endpoint contracts are kept up to
+date. The Lab 2 deployment and Gateway routing moved to
+[docs/history/lab2-deployment.md](docs/history/lab2-deployment.md): since Lab 4, services call
+each other over gRPC through the Message Broker and the Gateway serves players only.
 
 ---
 
@@ -608,10 +608,10 @@ Crafting (item delivery, level gating) · Base (Kiki rewards, cosmetic ownership
 | `POST` | `/api/v1/players/login` | public | Authenticate, receive tokens |
 | `POST` | `/api/v1/players/refresh` | public | Exchange a refresh token |
 | `GET` | `/api/v1/auth/jwks` | public | Public keys for token validation |
-| `GET` | `/api/v1/players/{player_id}` | player | Public profile |
+| `GET` | `/api/v1/players/{player_id}` | player / service | Public profile |
 | `PATCH` | `/api/v1/players/{player_id}` | player | Update own profile |
 | `POST` | `/api/v1/players/{player_id}/xp` | service | Award XP |
-| `GET` | `/api/v1/players/{player_id}/inventory` | player | Full inventory |
+| `GET` | `/api/v1/players/{player_id}/inventory` | player / service | Full inventory |
 | `PATCH` | `/api/v1/players/{player_id}/inventory` | service | Add or remove items |
 | `POST` | `/api/v1/players/{player_id}/friends` | player | Send a friend request |
 | `GET` | `/api/v1/players/{player_id}/friends` | player | Friends and their presence |
@@ -690,8 +690,9 @@ Errors: `401 REFRESH_TOKEN_INVALID` · `401 REFRESH_TOKEN_EXPIRED`
 
 ---
 
-**`GET /api/v1/players/{player_id}`** — public profile.
-Headers: `Authorization: Bearer <jwt>`
+**`GET /api/v1/players/{player_id}`** — public profile. Crafting also reads it, with a service token
+through the Broker, to check level-locked recipes (Player `4.0.1` and later).
+Headers: `Authorization: Bearer <jwt>` or `Bearer <service_jwt>`
 
 `200 OK`
 
@@ -2037,7 +2038,7 @@ DEPENDENCY_UNAVAILABLE` when that fails. Container health checks poll `/ready`.
 ## Authentication and authorization
 
 **Player Service is the only issuer of tokens.** Since Lab 2 the **API gateway** validates them
-and hands services a signed identity instead (see [API Gateway](#api-gateway-lab-2)).
+and hands services a signed identity instead (see [Lab 2 Gateway](docs/history/lab2-deployment.md#api-gateway-lab-2)).
 
 ### Player token
 
@@ -2370,7 +2371,7 @@ configuration) · Crafting (wing-gated recipes).
 | --- | --- | --- | --- |
 | `POST` | `/api/v1/worlds` | service | Generate a world for a lobby |
 | `GET` | `/api/v1/worlds/{lobby_id}` | player | Full map |
-| `GET` | `/api/v1/worlds/{lobby_id}/wings` | player | Wings and unlock state |
+| `GET` | `/api/v1/worlds/{lobby_id}/wings` | player / service | Wings and unlock state |
 | `GET` | `/api/v1/worlds/{lobby_id}/rooms` | player | Rooms, filterable |
 | `GET` | `/api/v1/rooms/{room_id}` | player / service | One room with its nodes |
 | `GET` | `/api/v1/worlds/{lobby_id}/nodes` | service | Resource nodes |
@@ -2432,8 +2433,9 @@ Headers: `Authorization: Bearer <jwt>`
 
 ---
 
-**`GET /api/v1/worlds/{lobby_id}/wings`**
-Headers: `Authorization: Bearer <jwt>`
+**`GET /api/v1/worlds/{lobby_id}/wings`** — Crafting also reads it, with a service token through the
+Broker, to check wing-locked recipes (World `4.0.1` and later).
+Headers: `Authorization: Bearer <jwt>` or `Bearer <service_jwt>`
 
 `200 OK`
 
@@ -3323,7 +3325,7 @@ Feature branches are deleted automatically on merge.
 
 ### Pull requests
 
-Every PR uses [`.github/PULL_REQUEST_TEMPLATE.md`](./.github/PULL_REQUEST_TEMPLATE.md) and must
+Every PR uses [`.github/pull_request_template.md`](./.github/pull_request_template.md) and must
 carry: what changed and why, the linked issue, how to test, and the **contract-impact** section.
 
 **Contract-change protocol.** If a PR changes any endpoint, payload, response or event shape in this
@@ -3424,12 +3426,12 @@ professor and every team member because it owns cross-service routing and integr
 service access follows the ownership rules agreed by the team.
 
 ```bash
-git clone --recurse-submodules https://github.com/<GITHUB_ORG>/<CPR_REPO>.git
+git clone --recurse-submodules https://github.com/PAD-TEAM-7/PAD-TEAM-7.git
 ```
 
 Cloning a submodule without access fails with a permission error. **That is expected behaviour, not
-a misconfiguration.** Step-by-step instructions for creating, populating and linking these
-repositories are in **[guide-private.md](./guide-private.md)**.
+a misconfiguration**: running the system needs no submodule, because every image is public on
+Docker Hub. Clone without `--recurse-submodules` unless you are a service owner.
 
 ---
 
@@ -3486,57 +3488,3 @@ its own spelling for `metal-01` is a breaking change.
 Technical University of Moldova · Faculty of Computers, Informatics and Microelectronics
 
 </div>
-
-
-## Lab 3: eight-service scaling deployment
-
-Use the dedicated Lab 3 deployment; the original `docker-compose.yml` preserves the
-Lab 2 setup. Copy `deploy/.env.example` to a local `deploy/.env`, supply the database,
-authentication and Discovery secrets, and configure SMTP locally for developer alerts.
-
-```powershell
-docker compose -f deploy/docker-compose.lab3.yml pull
-docker compose -f deploy/docker-compose.lab3.yml up -d
-python scripts/lab3-team-smoke.py
-```
-
-The Gateway listens on `http://localhost:18080`, and Discovery on
-`http://localhost:18500` (its authenticated API is documented at `/docs`).
-All eight domain services run with two registered instances. Base and Crafting use
-`3.0.1`, Exam uses `3.0.2`, and World uses `3.0.3`. Separate databases store domain state;
-replicas of one service share its database. Game retains lobby/WebSocket ownership.
-
-For local builds, add `-f deploy/docker-compose.lab3.build.yml` to the Compose command
-and run `build` before `up`. `python scripts/lab3-team-smoke.py --scale-demo --fault-demo`
-additionally exercises 2/3-instance scaling, critical-load alerts and removal after
-three real failing Gateway requests. The fault demo uses temporary local fixture
-ports 19090-19093 and sends emails through the configured alert channel. Fixtures
-are deregistered and replicas return to two after each demonstration.
-
-Crafting still authenticates signed Gateway identity. The Gateway also forwards its
-player token so a preview can read that player's lobby-scoped Resource balances;
-service callers cannot impersonate players for this read. Actual crafting uses
-service authentication and atomic Resource consumption, followed by idempotent
-Player inventory delivery.
-
-The team smoke check creates fresh demo records and uses the exam database only to
-read answers for its own generated verification exam; answers are never printed or
-exposed through a new API. Presentation guides and audit notes remain local.
-
-
-### Docker Hub ownership
-
-Each developer publishes their two domain services in their own Docker Hub account:
-
-| Developer | Docker Hub account | Domain repositories |
-| --- | --- | --- |
-| Islam | `geografix` | `player-service`, `game-service` |
-| Maxim | `unstoppabledestroyer` | `zombie-service`, `resource-service` |
-| Artiom | `artflow` | `exam-service`, `world-service` |
-| Nichita | `nnick34567890` | `base-service`, `crafting-service` |
-
-Shared infrastructure is separate from the two domain-service assignments: Gateway
-uses `artflow/gateway` and Discovery uses `geografix/service-discovery`. Each actual
-service has one canonical public repository. Version tags preserve the published
-Lab1/Lab2/Lab3 releases, and `latest` identifies the current release; architectures
-are variants of the same release, not additional service repositories.

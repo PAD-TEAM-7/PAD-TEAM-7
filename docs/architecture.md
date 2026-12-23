@@ -1,6 +1,6 @@
 # Lab 5 architecture
 
-The released stack layers [Lab 5 Compose overlays](../README.md#lab-5-warehouse-and-etl) over [the Lab 4 runtime](../deploy/docker-compose.lab4.yml). The diagrams show the release with caching, database high availability, analytics and Broker settlement enabled. The two-phase commit overlay selects the settlement protocol for new crafts.
+The released stack is [`deploy/docker-compose.yml`](../deploy/docker-compose.yml) ([quick start](../README.md#quick-start-lab-5)), generated from the [Lab 4 runtime](../deploy/docker-compose.lab4.yml) and the Lab 5 overlays. The diagrams show the release with caching, database high availability, analytics and Broker settlement enabled. The two-phase commit overlay selects the settlement protocol for new crafts.
 
 ## Runtime topology
 

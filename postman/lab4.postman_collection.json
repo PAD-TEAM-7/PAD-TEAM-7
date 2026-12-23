@@ -3329,7 +3329,7 @@
           ]
         },
         {
-          "name": "04 Available recipes - known service regression",
+          "name": "04 Available recipes",
           "request": {
             "method": "GET",
             "header": [
@@ -3346,7 +3346,7 @@
               "type": "noauth"
             },
             "url": "{{gateway}}/api/v1/recipes/available?player_id={{playerId}}&lobby_id={{lobbyId}}&base_id={{baseId}}",
-            "description": "Expected 200. Current release fails: Crafting requests Player profile with a service identity (403) and World /api/v1/wings?lobby_id=... (404; current World API is /api/v1/worlds/{lobbyId}/wings with player auth). Keep this assertion failing until the service integration is fixed; do not treat 403/404 as success."
+            "description": "Evaluates player level (Player 4.0.1), passed courses (Exam 4.0.0), unlocked wings (World 4.0.1) and workbench level (Base 4.0.0) through Broker gRPC."
           },
           "event": [
             {
@@ -3354,7 +3354,8 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Recipe availability list\", () => pm.expect(pm.response.json().items).to.be.an(\"array\").that.is.not.empty);"
                 ]
               }
             }

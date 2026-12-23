@@ -25,7 +25,7 @@ def build():
         password = environment[f"{name.upper()}_DB_PASSWORD"]
         database = f"{name}_db"
         primary = f"{name}-db"
-        start = {"entrypoint": ["/bin/sh", "/db-ha/start.sh"], "volumes": ["./db-ha:/db-ha:ro"]}
+        start = {"entrypoint": ["/bin/sh", "/db-ha/start.sh"], "volumes": ["./db-ha:/db-ha:ro,z"]}
         services[primary] = start
         for number in (1, 2):
             replica = f"{primary}-replica-{number}"

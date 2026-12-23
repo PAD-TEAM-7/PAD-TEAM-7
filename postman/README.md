@@ -8,14 +8,12 @@ that the old Gateway routes are closed.
 
 ## Run in order
 
-From the CPR root, start Docker Desktop and then:
+From the CPR root, start Docker Desktop and then start the complete Lab 5 stack
+(warehouse, replication, cache and Broker settlement included):
 
 ```powershell
-$lab5 = @('-p', 'pad-lab5-demo', '-f', 'deploy/docker-compose.lab4.yml',
-  '-f', 'deploy/docker-compose.lab5-cache.yml', '-f', 'deploy/docker-compose.lab5-sagas.yml',
-  '-f', 'deploy/docker-compose.lab5-release.yml')
-# Set LAB5_CACHE_PASSWORD in deploy/.env before starting.
-docker compose @lab5 up -d --no-build --pull missing
+python deploy/generate-env.py          # once: deploy/.env with fresh secrets
+docker compose -f deploy/docker-compose.yml up -d
 python -m pip install -r scripts/requirements-lab4.txt
 python scripts/lab4-prepare-postman.py
 ```
@@ -81,10 +79,10 @@ to demonstrate PostgreSQL replication and promotion.
 ## Crafting availability diagnostic
 
 Run [the separate availability diagnostic](lab5-crafting-diagnostics.postman_collection.json)
-against fresh fixtures to check `GET /api/v1/recipes/available`. The public
-contract expects `200`. The released service returned `403` in the live check.
-The diagnostic retains the `200` assertion. The main Lab 5 collection verifies
-the working catalogue, preview, craft and replay paths.
+against fresh fixtures to check `GET /api/v1/recipes/available` in isolation, or
+run the full Lab 5 collection where request `04 Available recipes` is now part
+of the Crafting folder (resolved across Player `4.0.1`, World `4.0.1`, and
+Crafting `5.1.1`).
 
 ## Native gRPC and grades 6–10
 

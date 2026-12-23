@@ -5,4 +5,4 @@ services:
   message-broker:
     image: unstoppabledestroyer/message-broker:5.0.0
   crafting-service:
-    image: nnick34567890/crafting-service:5.1.0
+    image: nnick34567890/crafting-service:5.1.1

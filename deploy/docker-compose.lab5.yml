@@ -30,7 +30,7 @@ services:
       BASE_DB_PASSWORD: ${BASE_DB_PASSWORD}
       CRAFTING_DB_PASSWORD: ${CRAFTING_DB_PASSWORD}
     volumes:
-      - ./warehouse:/warehouse:ro
+      - ./warehouse:/warehouse:ro,z
     entrypoint: ["/bin/sh", "/warehouse/extract.sh"]
 
 volumes:

@@ -3794,6 +3794,39 @@
           ]
         },
         {
+          "name": "04 Available recipes",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Request-ID",
+                "value": "{{$guid}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{playerToken}}"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": "{{gateway}}/api/v1/recipes/available?player_id={{playerId}}&lobby_id={{lobbyId}}&base_id={{baseId}}",
+            "description": "Evaluates player level (Player 4.0.1), passed courses (Exam 4.0.0), unlocked wings (World 4.0.1) and workbench level (Base 4.0.0) through Broker gRPC."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Recipe availability list\", () => pm.expect(pm.response.json().items).to.be.an(\"array\").that.is.not.empty);"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "05 Preview verifies real Resource balances",
           "request": {
             "method": "POST",
