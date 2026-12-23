@@ -91,7 +91,7 @@ Service-to-service traffic uses gRPC through the Broker; the Gateway serves play
 | Message Broker | `unstoppabledestroyer/message-broker:5.0.0` | Maxim (`unstoppabledestroyer`) |
 | Service Discovery | `geografix/service-discovery:4.0.0` | Islam (`geografix`) |
 | Player, Game | `geografix/player-service:4.0.0`, `geografix/game-service:4.0.0` | Islam (`geografix`) |
-| Exam, World | `artflow/exam-service:4.0.0`, `artflow/world-service:4.0.0` | Artiom (`artflow`) |
+| Exam, World | `artflow/exam-service:4.0.0`, `artflow/world-service:4.0.1` | Artiom (`artflow`) |
 | Zombie, Resource | `unstoppabledestroyer/zombie-service:4.0.0`, `unstoppabledestroyer/resource-service:4.0.0` | Maxim (`unstoppabledestroyer`) |
 | Base, Crafting | `nnick34567890/base-service:4.0.0`, `nnick34567890/crafting-service:5.1.0` | Nichita (`nnick34567890`) |
 | PostgreSQL router | Built locally from [`deploy/db-ha`](deploy/db-ha) on the first `up` | Team |
@@ -314,7 +314,7 @@ The restart check passed with the Lab 5 database failover and cache overlays ena
 ### Published Lab 5 images
 
 Broker `5.0.0`, Crafting `5.1.0` and Gateway `5.0.0` are pinned in
-[`deploy/docker-compose.yml`](deploy/docker-compose.yml) with the `4.0.0` releases of the other
+[`deploy/docker-compose.yml`](deploy/docker-compose.yml) with the `4.0.x` releases of the other
 services. See [published images](#published-images) for the full list and owners.
 
 

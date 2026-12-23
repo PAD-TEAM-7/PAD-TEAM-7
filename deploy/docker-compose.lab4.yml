@@ -333,7 +333,7 @@ services:
       retries: 20
 
   world-service:
-    image: artflow/world-service:${LAB4_WORLD_VERSION:-4.0.0}
+    image: artflow/world-service:${LAB4_WORLD_VERSION:-4.0.1}
     restart: unless-stopped
     deploy: {replicas: 2}
     environment:

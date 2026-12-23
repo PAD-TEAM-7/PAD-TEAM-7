@@ -1598,7 +1598,7 @@ services:
       - "TASK_TIMEOUT_MS=10000"
       - "WORLD_SERVICE_URL=http://message-broker:8600/world-service"
       - "ZOMBIE_SERVICE_URL=http://message-broker:8600/zombie-service"
-    image: "artflow/world-service:${LAB4_WORLD_VERSION:-4.0.0}"
+    image: "artflow/world-service:${LAB4_WORLD_VERSION:-4.0.1}"
     networks:
       default: null
     restart: unless-stopped
