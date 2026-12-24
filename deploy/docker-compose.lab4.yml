@@ -181,7 +181,7 @@ services:
       TASK_TIMEOUT_SECONDS: ${PLAYER_TASK_TIMEOUT_SECONDS:-15}
       MAX_CONCURRENT_REQUESTS: ${PLAYER_MAX_CONCURRENT_REQUESTS:-100}
       AUTH_DEV_TOKENS: "false"
-    volumes: [player_signing_key_data:/var/lib/player-service, system_logs:/logs:z]
+    volumes: [player_signing_key_data:/var/lib/player-service:z, system_logs:/logs:z]
     depends_on:
       log-volume-init: {condition: service_completed_successfully}
       player-db: {condition: service_healthy}
