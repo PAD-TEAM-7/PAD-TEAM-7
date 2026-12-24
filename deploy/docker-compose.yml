@@ -1146,7 +1146,10 @@ services:
       default: null
     restart: unless-stopped
     volumes:
-      - source: player_signing_key_data
+      - bind:
+          create_host_path: true
+          selinux: z
+        source: player_signing_key_data
         target: /var/lib/player-service
         type: volume
         volume: {}
