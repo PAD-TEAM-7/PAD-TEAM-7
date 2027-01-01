@@ -32,7 +32,7 @@ x-node: &node-env
   CIRCUIT_BREAKER_MODE: remove
 
 x-game: &game
-  image: geografix/game-service:${LAB4_GAME_VERSION:-4.0.0}
+  image: geografix/game-service:${LAB4_GAME_VERSION:-4.0.1}
   restart: unless-stopped
   depends_on:
     game-db: {condition: service_healthy}
@@ -169,7 +169,7 @@ services:
       retries: 20
 
   player-service:
-    image: geografix/player-service:${LAB4_PLAYER_VERSION:-4.0.1}
+    image: geografix/player-service:${LAB4_PLAYER_VERSION:-4.0.2}
     restart: unless-stopped
     deploy: {replicas: 2}
     environment:
@@ -300,7 +300,7 @@ services:
       retries: 20
 
   exam-service:
-    image: artflow/exam-service:${LAB4_EXAM_VERSION:-4.0.0}
+    image: artflow/exam-service:${LAB4_EXAM_VERSION:-4.0.1}
     restart: unless-stopped
     deploy: {replicas: 2}
     environment:
@@ -366,7 +366,7 @@ services:
       retries: 20
 
   base-service:
-    image: nnick34567890/base-service:${LAB4_BASE_VERSION:-4.0.0}
+    image: nnick34567890/base-service:${LAB4_BASE_VERSION:-4.0.1}
     restart: unless-stopped
     deploy: {replicas: 2}
     environment:
