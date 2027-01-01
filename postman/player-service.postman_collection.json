@@ -224,7 +224,7 @@
             "description": "User REST enters Gateway. Uncached business calls use Broker gRPC.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"title\": \"Lab 4 survivor\",\n  \"avatar\": \"survivor.png\"\n}",
+              "raw": "{\n  \"avatar\": \"survivor.png\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
