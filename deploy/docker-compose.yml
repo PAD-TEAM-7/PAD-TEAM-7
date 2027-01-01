@@ -171,7 +171,7 @@ services:
       - "TASK_TIMEOUT_MS=10000"
       - "WORLD_SERVICE_URL=http://message-broker:8600/world-service"
       - "ZOMBIE_SERVICE_URL=http://message-broker:8600/zombie-service"
-    image: "nnick34567890/base-service:${LAB4_BASE_VERSION:-4.0.0}"
+    image: "nnick34567890/base-service:${LAB4_BASE_VERSION:-4.0.1}"
     networks:
       default: null
     restart: unless-stopped
@@ -402,7 +402,7 @@ services:
       - "WORLD_SERVICE_URL=http://message-broker:8600/world-service"
       - "ZOMBIE_SERVICE_URL=http://message-broker:8600/zombie-service"
       - "LAB5_CRAFT_SAGAS=1"
-    image: nnick34567890/crafting-service:5.1.1
+    image: nnick34567890/crafting-service:5.1.2
     networks:
       default: null
     restart: unless-stopped
@@ -616,7 +616,7 @@ services:
       - "TASK_TIMEOUT_MS=10000"
       - "WORLD_SERVICE_URL=http://message-broker:8600/world-service"
       - "ZOMBIE_SERVICE_URL=http://message-broker:8600/zombie-service"
-    image: "artflow/exam-service:${LAB4_EXAM_VERSION:-4.0.0}"
+    image: "artflow/exam-service:${LAB4_EXAM_VERSION:-4.0.1}"
     networks:
       default: null
     restart: unless-stopped
@@ -783,7 +783,7 @@ services:
       - "TASK_TIMEOUT_SECONDS=${GAME_TASK_TIMEOUT_SECONDS:-15}"
       - "WORLD_SERVICE_URL=${LAB4_WORLD_SERVICE_URL:-http://message-broker:8600/world-service}"
       - "ZOMBIE_SERVICE_URL=${LAB4_ZOMBIE_SERVICE_URL:-http://message-broker:8600/zombie-service}"
-    image: "geografix/game-service:${LAB4_GAME_VERSION:-4.0.0}"
+    image: "geografix/game-service:${LAB4_GAME_VERSION:-4.0.1}"
     networks:
       default: null
     ports:
@@ -837,7 +837,7 @@ services:
       - "TASK_TIMEOUT_SECONDS=${GAME_TASK_TIMEOUT_SECONDS:-15}"
       - "WORLD_SERVICE_URL=${LAB4_WORLD_SERVICE_URL:-http://message-broker:8600/world-service}"
       - "ZOMBIE_SERVICE_URL=${LAB4_ZOMBIE_SERVICE_URL:-http://message-broker:8600/zombie-service}"
-    image: "geografix/game-service:${LAB4_GAME_VERSION:-4.0.0}"
+    image: "geografix/game-service:${LAB4_GAME_VERSION:-4.0.1}"
     networks:
       default: null
     ports:
@@ -894,7 +894,7 @@ services:
       - "ZOMBIE_SERVICE_URL=http://zombie-service:8005"
       - "LAB5_CACHE_PASSWORD=${LAB5_CACHE_PASSWORD:?Set LAB5_CACHE_PASSWORD}"
       - "LAB5_CACHE_URL=redis://cache:6379/0,redis://cache-2:6379/0,redis://cache-3:6379/0"
-    image: artflow/gateway:5.0.0
+    image: artflow/gateway:5.0.1
     networks:
       default: null
     ports:
@@ -976,7 +976,7 @@ services:
       - "SERVICE_JWT_SECRET=${SERVICE_JWT_SECRET:?Set SERVICE_JWT_SECRET}"
       - "SYSTEM_LOG_DIR=/logs"
       - "LAB5_CRAFT_SAGAS=1"
-    image: unstoppabledestroyer/message-broker:5.0.0
+    image: unstoppabledestroyer/message-broker:5.0.1
     networks:
       default: null
     ports:
@@ -1141,7 +1141,7 @@ services:
       - "SERVICE_JWT_SECRET=${SERVICE_JWT_SECRET:?Set SERVICE_JWT_SECRET}"
       - "SYSTEM_LOG_DIR=/logs"
       - "TASK_TIMEOUT_SECONDS=${PLAYER_TASK_TIMEOUT_SECONDS:-15}"
-    image: "geografix/player-service:${LAB4_PLAYER_VERSION:-4.0.1}"
+    image: "geografix/player-service:${LAB4_PLAYER_VERSION:-4.0.2}"
     networks:
       default: null
     restart: unless-stopped

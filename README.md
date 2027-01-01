@@ -87,13 +87,13 @@ Service-to-service traffic uses gRPC through the Broker; the Gateway serves play
 
 | Component | Image | Docker Hub owner |
 | --- | --- | --- |
-| Gateway | `artflow/gateway:5.0.0` | Artiom (`artflow`) |
-| Message Broker | `unstoppabledestroyer/message-broker:5.0.0` | Maxim (`unstoppabledestroyer`) |
+| Gateway | `artflow/gateway:5.0.1` | Artiom (`artflow`) |
+| Message Broker | `unstoppabledestroyer/message-broker:5.0.1` | Maxim (`unstoppabledestroyer`) |
 | Service Discovery | `geografix/service-discovery:4.0.0` | Islam (`geografix`) |
-| Player, Game | `geografix/player-service:4.0.1`, `geografix/game-service:4.0.0` | Islam (`geografix`) |
-| Exam, World | `artflow/exam-service:4.0.0`, `artflow/world-service:4.0.1` | Artiom (`artflow`) |
+| Player, Game | `geografix/player-service:4.0.2`, `geografix/game-service:4.0.1` | Islam (`geografix`) |
+| Exam, World | `artflow/exam-service:4.0.1`, `artflow/world-service:4.0.1` | Artiom (`artflow`) |
 | Zombie, Resource | `unstoppabledestroyer/zombie-service:4.0.0`, `unstoppabledestroyer/resource-service:4.0.0` | Maxim (`unstoppabledestroyer`) |
-| Base, Crafting | `nnick34567890/base-service:4.0.0`, `nnick34567890/crafting-service:5.1.1` | Nichita (`nnick34567890`) |
+| Base, Crafting | `nnick34567890/base-service:4.0.1`, `nnick34567890/crafting-service:5.1.2` | Nichita (`nnick34567890`) |
 | PostgreSQL router | Built locally from [`deploy/db-ha`](deploy/db-ha) on the first `up` | Team |
 | Infrastructure | `postgres:16-alpine`, `redis:7.4-alpine`, `prom/prometheus:v3.3.1`, `grafana/grafana:12.0.2`, `alpine:3.22` | Upstream |
 
@@ -313,7 +313,7 @@ The restart check passed with the Lab 5 database failover and cache overlays ena
 
 ### Published Lab 5 images
 
-Broker `5.0.0`, Crafting `5.1.1` and Gateway `5.0.0` are pinned in
+Broker `5.0.1`, Crafting `5.1.2` and Gateway `5.0.1` are pinned in
 [`deploy/docker-compose.yml`](deploy/docker-compose.yml) with the `4.0.x` releases of the other
 services. See [published images](#published-images) for the full list and owners.
 
@@ -751,8 +751,10 @@ A negative `amount` never takes XP below the current level floor. Errors: `404 P
 
 ---
 
-**`GET /api/v1/players/{player_id}/inventory`** — full inventory.
-Headers: `Authorization: Bearer <jwt>`
+**`GET /api/v1/players/{player_id}/inventory`** — full inventory. Player callers may read only their
+own inventory (`403 FORBIDDEN` for another player's ID); service callers through the Broker may read
+any player's inventory.
+Headers: `Authorization: Bearer <jwt>` or `Bearer <service_jwt>`
 
 `200 OK`
 
